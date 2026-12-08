@@ -1,0 +1,27 @@
+[package]
+name = "miar-vector"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+description = "Vector graphics editor for Windows & Linux (Rust + egui + vello)"
+license = "Apache-2.0"
+default-run = "miar-vector"
+
+[dependencies]
+egui = "0.38"
+eframe = { version = "0.38", default-features = false, features = [
+    "wgpu",
+    "default_fonts",
+    "accesskit",
+    "system_fonts",
+    "wayland",
+    "x11",
+] }
+vello = "0.12"
+
+[profile.dev]
+opt-level = 1
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 2
