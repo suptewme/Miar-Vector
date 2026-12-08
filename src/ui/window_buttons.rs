@@ -3,8 +3,11 @@
 //! В покое — просто иконки (крестик / полоска / квадрат) приглушённого
 //! цвета. При наведении вокруг плавно появляется цветной кружок:
 //! красный (закрыть), жёлтый (свернуть), зелёный (развернуть).
+//! Кнопки крупные.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
+
+use crate::theme::{self, Theme};
 
 /// Какая из трёх кнопок окна.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,13 +21,13 @@ impl WindowButton {
     /// Цвет кружка при наведении.
     fn hover_color(self) -> Color32 {
         match self {
-            WindowButton::Close => crate::theme::WIN_CLOSE,
-            WindowButton::Minimize => crate::theme::WIN_MINIMIZE,
-            WindowButton::Maximize => crate::theme::WIN_MAXIMIZE,
+            WindowButton::Close => theme::WIN_CLOSE,
+            WindowButton::Minimize => theme::WIN_MINIMIZE,
+            WindowButton::Maximize => theme::WIN_MAXIMIZE,
         }
     }
 
-    /// id-строка для анимации (разные кнопки не делят прогресс).
+    /// id-строка для анимации.
     fn key(self) -> &'static str {
         match self {
             WindowButton::Close => "close",
@@ -34,30 +37,34 @@ impl WindowButton {
     }
 }
 
+/// Размер кнопки окна (ширина, высота).
+pub const BUTTON_SIZE: egui::Vec2 = egui::Vec2::new(52.0, 40.0);
+/// Радиус цветного кружка.
+const CIRCLE_R: f32 = 13.0;
+/// Полуразмер иконки внутри.
+const ICON_HALF: f32 = 5.5;
+
 /// Рисует одну кнопку окна и возвращает `true`, если кликнули.
-pub fn window_button(ui: &mut egui::Ui, which: WindowButton) -> bool {
-    let size = egui::vec2(32.0, crate::theme::HEADER_HEIGHT - 8.0);
-    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+pub fn window_button(ui: &mut egui::Ui, t: &Theme, which: WindowButton) -> bool {
+    let (rect, response) = ui.allocate_exact_size(BUTTON_SIZE, egui::Sense::click());
     let id = response.id.with(which.key());
     let hover = ui.ctx().animate_bool_responsive(id, response.hovered());
 
     let painter = ui.painter();
     let center = rect.center();
-    // Иконка плавно меняет цвет: приглушённый -> белый (на цветном кружке).
-    let icon_color = lerp(crate::theme::TEXT_MUTED, Color32::WHITE, hover);
 
-    // Кружок.
+    // Кружок плавно появляется.
     if hover > 0.0 {
-        let r = 8.0;
-        let c = which.hover_color().gamma_multiply(hover);
-        painter.circle_filled(center, r, c);
+        painter.circle_filled(center, CIRCLE_R, which.hover_color().gamma_multiply(hover));
     }
 
-    let stroke = Stroke::new(1.5, icon_color);
-    let half = 3.5;
+    // Иконка: приглушённая -> белая на цветном кружке.
+    let icon_color = theme::lerp(t.text_muted, Color32::WHITE, hover);
+    let stroke = Stroke::new(1.8, icon_color);
+
     match which {
         WindowButton::Close => {
-            let d = egui::vec2(half, half);
+            let d = egui::vec2(ICON_HALF, ICON_HALF);
             painter.line_segment([center - d, center + d], stroke);
             painter.line_segment(
                 [center + egui::vec2(d.x, -d.y), center + egui::vec2(-d.x, d.y)],
@@ -66,24 +73,18 @@ pub fn window_button(ui: &mut egui::Ui, which: WindowButton) -> bool {
         }
         WindowButton::Minimize => {
             painter.line_segment(
-                [Pos2::new(center.x - half, center.y), Pos2::new(center.x + half, center.y)],
+                [
+                    Pos2::new(center.x - ICON_HALF, center.y),
+                    Pos2::new(center.x + ICON_HALF, center.y),
+                ],
                 stroke,
             );
         }
         WindowButton::Maximize => {
-            let r = Rect::from_center_size(center, egui::vec2(half * 2.0, half * 2.0));
-            painter.rect_stroke(r, 1.0, stroke, egui::StrokeKind::Inside);
+            let r = Rect::from_center_size(center, egui::vec2(ICON_HALF * 2.0, ICON_HALF * 2.0));
+            painter.rect_stroke(r, 1.5, stroke, egui::StrokeKind::Inside);
         }
     }
 
     response.clicked()
-}
-
-/// Линейная интерполяция цветов (0..1).
-fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
-    let t = t.clamp(0.0, 1.0);
-    let ca = a.to_array();
-    let cb = b.to_array();
-    let m = |i: usize| (ca[i] as f32 + (cb[i] as f32 - ca[i] as f32) * t) as u8;
-    Color32::from_rgba_unmultiplied(m(0), m(1), m(2), m(3))
 }

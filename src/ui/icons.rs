@@ -4,7 +4,7 @@
 //! цвет/толщину линии. Так иконки масштабируются идеально и не зависят от
 //! набора символов шрифта.
 
-use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Stroke};
 
 /// Толщина линии иконок по умолчанию.
 pub const ICON_STROKE: f32 = 1.6;
@@ -50,35 +50,14 @@ pub fn home(painter: &egui::Painter, rect: Rect, color: Color32) {
     painter.line_segment([door.left_top(), door.right_top()], stroke);
 }
 
-/// Иконка «3 горизонтальные полоски» (меню «…»).
-pub fn hamburger(painter: &egui::Painter, rect: Rect, color: Color32) {
+/// Иконка «три вертикальные точки» (кнопка меню).
+pub fn dots_vertical(painter: &egui::Painter, rect: Rect, color: Color32) {
     let s = rect.size().x;
-    let stroke = Stroke::new(ICON_STROKE, color);
-    let left = rect.left() + s * 0.18;
-    let right = rect.right() - s * 0.18;
-    let cy = rect.center().y;
-    let gap = s * 0.21;
-    for dy in [-gap, 0.0, gap] {
-        painter.line_segment([Pos2::new(left, cy + dy), Pos2::new(right, cy + dy)], stroke);
-    }
-}
-
-/// Иконка шестерёнки (открывает меню «⋯»).
-pub fn gear(painter: &egui::Painter, rect: Rect, color: Color32) {
+    let r = s * 0.12;
+    let gap = s * 0.28;
     let c = rect.center();
-    let r = rect.size().x * 0.40;
-    let stroke = Stroke::new(ICON_STROKE, color);
-
-    // Тело шестерёнки — круг.
-    painter.circle_stroke(c, r * 0.62, stroke);
-
-    // Зубцы — короткие радиальные штрихи.
-    let teeth = 8;
-    let r_in = r * 0.78;
-    let r_out = r * 1.02;
-    for i in 0..teeth {
-        let a = std::f32::consts::TAU * (i as f32) / (teeth as f32);
-        let (dir, out) = (Vec2::angled(a), Vec2::angled(a) * r_out);
-        painter.line_segment([c + dir * r_in, c + out], stroke);
+    for dy in [-gap, 0.0, gap] {
+        painter.circle_filled(Pos2::new(c.x, c.y + dy), r, color);
     }
 }
+

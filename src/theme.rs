@@ -1,139 +1,162 @@
-//! Централизованная тема: цвета, размеры, шрифты, глобальный стиль egui.
+//! Тема: светлая/тёмная палитры + общие размеры и шрифты.
 //!
-//! Все визуальные константы приложения собраны здесь, чтобы UI-код не
-//! разбрасывал «магические» числа и цвета по файлам. Меняешь стиль —
-//! меняй здесь.
-
-use std::sync::Arc;
+//! `Theme` — это просто набор цветов. Текущую тему читаем через
+//! `crate::theme::current(ctx)`; новые элементы рисуются по ней же.
 
 use eframe::egui::{self, Color32, FontFamily, FontId};
 
-/// Версия приложения, показываемая рядом с названием в шапке.
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-// ---------------------------------------------------------------------------
-// Цвета
-// ---------------------------------------------------------------------------
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Theme {
+    pub dark: bool,
+    pub bg: Color32,
+    pub header_bg: Color32,
+    pub header_border: Color32,
+    pub text: Color32,
+    pub text_muted: Color32,
+    pub accent: Color32,
+    pub hover_bg: Color32,
+    pub active_bg: Color32,
+    pub panel_bg: Color32,
+    pub border: Color32,
+    pub scrim: Color32,
+}
 
-/// Основной фон окна (светлая тема).
-pub const BG: Color32 = Color32::from_rgb(0xF6, 0xF6, 0xF7);
-/// Фон заголовочной панели.
-pub const HEADER_BG: Color32 = Color32::from_rgb(0xFA, 0xFA, 0xFB);
-/// Тонкая линия под шапкой.
-pub const HEADER_BORDER: Color32 = Color32::from_rgb(0xE2, 0xE2, 0xE6);
+pub const LIGHT: Theme = Theme {
+    dark: false,
+    bg: Color32::from_rgb(0xF6, 0xF6, 0xF8),
+    header_bg: Color32::from_rgb(0xFA, 0xFA, 0xFC),
+    header_border: Color32::from_rgb(0xE1, 0xE1, 0xE6),
+    text: Color32::from_rgb(0x1D, 0x1D, 0x22),
+    text_muted: Color32::from_rgb(0x8E, 0x8E, 0x98),
+    accent: Color32::from_rgb(0x1E, 0x74, 0xE8),
+    hover_bg: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+    active_bg: Color32::from_rgb(0xE9, 0xEA, 0xEF),
+    panel_bg: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+    border: Color32::from_rgb(0xDD, 0xDD, 0xE3),
+    scrim: Color32::from_black_alpha(60),
+};
 
-/// Основной текст.
-pub const TEXT: Color32 = Color32::from_rgb(0x1F, 0x1F, 0x24);
-/// Приглушённый текст (иконки, «v0.1.0»).
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(0x9A, 0x9A, 0xA3);
-/// Синий акцент (hover-цвет названия вкладок).
-pub const ACCENT_BLUE: Color32 = Color32::from_rgb(0x1E, 0x74, 0xE8);
+pub const DARK: Theme = Theme {
+    dark: true,
+    bg: Color32::from_rgb(0x1B, 0x1C, 0x1F),
+    header_bg: Color32::from_rgb(0x21, 0x22, 0x26),
+    header_border: Color32::from_rgb(0x30, 0x32, 0x37),
+    text: Color32::from_rgb(0xF0, 0xF0, 0xF3),
+    text_muted: Color32::from_rgb(0x86, 0x87, 0x90),
+    accent: Color32::from_rgb(0x5D, 0xA0, 0xFF),
+    hover_bg: Color32::from_rgb(0x2D, 0x2F, 0x35),
+    active_bg: Color32::from_rgb(0x38, 0x3A, 0x42),
+    panel_bg: Color32::from_rgb(0x26, 0x28, 0x2C),
+    border: Color32::from_rgb(0x3A, 0x3C, 0x43),
+    scrim: Color32::from_black_alpha(120),
+};
 
-// Фон вкладок (Проекты / Плагины / меню).
-/// Фон вкладки при наведении.
-pub const TAB_HOVER_BG: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF);
-/// Обводка вкладки при наведении (чтобы белый фон читался на белой шапке).
-pub const TAB_HOVER_BORDER: Color32 = Color32::from_rgb(0xE4, 0xE4, 0xEA);
-/// Фон вкладки при нажатии / открытом меню (чуть насыщеннее hover).
-pub const TAB_ACTIVE_BG: Color32 = Color32::from_rgb(0xEC, 0xEC, 0xF1);
+/// Текущая тема приложения.
+pub fn current(ctx: &egui::Context) -> Theme {
+    if crate::state::is_dark(ctx) { DARK } else { LIGHT }
+}
 
-// Управление окном (macOS-подобные «светофорные» кружки).
-/// Кнопка «закрыть» при наведении — красный.
-pub const WIN_CLOSE: Color32 = Color32::from_rgb(0xE8, 0x4A, 0x3B);
-/// Кнопка «свернуть» при наведении — жёлтый.
-pub const WIN_MINIMIZE: Color32 = Color32::from_rgb(0xF5, 0xB5, 0x1F);
-/// Кнопка «развернуть» при наведении — зелёный.
-pub const WIN_MAXIMIZE: Color32 = Color32::from_rgb(0x27, 0xC2, 0x3E);
+/// Фоновый цвет окна текущей темы (для `clear_color`).
+pub fn current_bg() -> Color32 {
+    DARK.bg
+}
 
-// ---------------------------------------------------------------------------
-// Размеры
-// ---------------------------------------------------------------------------
+/// Переключает светлую/тёмную тему.
+pub fn toggle(ctx: &egui::Context) {
+    let dark = !crate::state::is_dark(ctx);
+    crate::state::set_dark(ctx, dark);
+    apply(ctx, dark);
+}
 
-/// Высота заголовочной панели, в точках.
-pub const HEADER_HEIGHT: f32 = 40.0;
-/// Скругление вкладок.
-pub const TAB_RADIUS: f32 = 5.0;
-/// Полное поле текстовой вкладки (текст + отступы).
-pub const TAB_PAD: egui::Vec2 = egui::Vec2::new(10.0, 5.0);
+/// Применяет базовые визуалы egui под тему.
+pub fn apply(ctx: &egui::Context, dark: bool) {
+    let t = if dark { DARK } else { LIGHT };
+    ctx.set_theme(if dark {
+        egui::ThemePreference::Dark
+    } else {
+        egui::ThemePreference::Light
+    });
+    ctx.all_styles_mut(|style| {
+        style.visuals.panel_fill = t.bg;
+        style.visuals.window_fill = t.bg;
+        style.visuals.override_text_color = Some(t.text);
+        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        style.interaction.selectable_labels = false;
+    });
+}
 
-// ---------------------------------------------------------------------------
-// Типографика
-// ---------------------------------------------------------------------------
+pub fn install(ctx: &egui::Context) {
+    install_fonts(ctx);
+    apply(ctx, crate::state::is_dark(ctx));
+}
 
-/// Название приложения.
-pub const TITLE_FONT_SIZE: f32 = 15.0;
-/// Вкладки навигации и пункты меню.
-pub const UI_FONT_SIZE: f32 = 14.0;
-/// Приглушённый текст «v0.1.0».
-pub const VERSION_FONT_SIZE: f32 = 11.0;
+// ------------------------------------------------------------------ размеры
+/// Высота шапки.
+pub const HEADER_HEIGHT: f32 = 52.0;
+pub const TAB_RADIUS: f32 = 8.0;
+pub const TAB_PAD: egui::Vec2 = egui::Vec2::new(16.0, 10.0);
+pub const GAP: f32 = 5.0;
+pub const PANEL_RADIUS: f32 = 12.0;
+/// Отступ от левого края шапки.
+pub const PAD_X: f32 = 14.0;
 
-/// Шрифт для названия приложения.
+// --------------------------------------------------------------- типографика
+pub const TITLE_FONT_SIZE: f32 = 19.0;
+pub const UI_FONT_SIZE: f32 = 16.0;
+pub const VERSION_FONT_SIZE: f32 = 12.0;
+pub const HEADING_FONT_SIZE: f32 = 17.0;
+pub const CAPTION_FONT_SIZE: f32 = 13.0;
+
 pub fn title_font() -> FontId {
     FontId::new(TITLE_FONT_SIZE, FontFamily::Proportional)
 }
-
-/// Обычный UI-шрифт (вкладки, кнопки окна).
 pub fn ui_font() -> FontId {
     FontId::new(UI_FONT_SIZE, FontFamily::Proportional)
 }
-
-/// Шрифт для номера версии рядом с названием.
 pub fn version_font() -> FontId {
     FontId::new(VERSION_FONT_SIZE, FontFamily::Proportional)
 }
+pub fn heading_font() -> FontId {
+    FontId::new(HEADING_FONT_SIZE, FontFamily::Proportional)
+}
+pub fn caption_font() -> FontId {
+    FontId::new(CAPTION_FONT_SIZE, FontFamily::Proportional)
+}
 
-// ---------------------------------------------------------------------------
-// Шрифты
-// ---------------------------------------------------------------------------
+// ------------------------------------------------------------------- прочее
+pub const WIN_CLOSE: Color32 = Color32::from_rgb(0xE8, 0x4A, 0x3B);
+pub const WIN_MINIMIZE: Color32 = Color32::from_rgb(0xF5, 0xB5, 0x1F);
+pub const WIN_MAXIMIZE: Color32 = Color32::from_rgb(0x27, 0xC2, 0x3E);
 
-/// Подключает красивый системный шрифт без засечек первым в семействе
-/// `Proportional`. Если системный шрифт не найден — остаются шрифты egui.
+/// Системный шрифт без засечек (Segoe UI на Windows).
 fn install_fonts(ctx: &egui::Context) {
     let candidates = [
-        // Windows
         "C:\\Windows\\Fonts\\segoeui.ttf",
-        // Linux
         "/usr/share/fonts/truetype/inter/Inter-Regular.ttf",
-        "/usr/share/fonts/opentype/inter/Inter-Regular.otf",
         "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
-        "/usr/share/fonts/truetype/cantarell/Cantarell-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/TTF/DejaVuSans.ttf",
     ];
-
-    let Some(bytes) = candidates
-        .iter()
-        .find_map(|path| std::fs::read(path).ok())
-    else {
+    let Some(bytes) = candidates.iter().find_map(|p| std::fs::read(p).ok()) else {
         return;
     };
-
     let mut fonts = egui::FontDefinitions::default();
-    fonts
-        .font_data
-        .insert("ui".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
+    fonts.font_data.insert(
+        "ui".to_owned(),
+        std::sync::Arc::new(egui::FontData::from_owned(bytes)),
+    );
     if let Some(family) = fonts.families.get_mut(&FontFamily::Proportional) {
         family.insert(0, "ui".to_owned());
     }
     ctx.set_fonts(fonts);
 }
 
-// ---------------------------------------------------------------------------
-// Глобальный стиль egui
-// ---------------------------------------------------------------------------
-
-/// Применяет базовый стиль к контексту egui: шрифты, светлая тема и
-/// нейтральные visuals. Компоненты шапки рисуют фон/обводку сами.
-pub fn install(ctx: &egui::Context) {
-    install_fonts(ctx);
-    ctx.set_theme(egui::ThemePreference::Light);
-    ctx.set_visuals(egui::Visuals::light());
-
-    ctx.all_styles_mut(|style| {
-        style.visuals.panel_fill = BG;
-        style.visuals.window_fill = BG;
-        style.visuals.override_text_color = Some(TEXT);
-        style.spacing.item_spacing = egui::vec2(5.0, 5.0);
-        style.interaction.selectable_labels = false;
-    });
+/// Смешивание цветов.
+pub fn lerp(a: Color32, b: Color32, t: f32) -> Color32 {
+    let t = t.clamp(0.0, 1.0);
+    let ca = a.to_array();
+    let cb = b.to_array();
+    let m = |i: usize| (ca[i] as f32 + (cb[i] as f32 - ca[i] as f32) * t) as u8;
+    Color32::from_rgba_unmultiplied(m(0), m(1), m(2), m(3))
 }

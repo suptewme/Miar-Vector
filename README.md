@@ -1,78 +1,113 @@
 # Miar Vector
 
 Векторный графический редактор для Windows и Linux.
-Стек: **Rust + egui (eframe 0.38, wgpu) + vello** (vello пока только в зависимостях,
-канвас ещё не подключён).
+Стек: **Rust + egui (eframe 0.38, wgpu) + vello** (vello пока только как будущий
+движок канваса — канвас ещё не сделан).
 
-## Сборка / запуск
+> Этот файл — описание структуры проекта для следующего разработчика/AI.
+> Читается первым, чтобы не восстанавливать контекст заново.
+
+## Правила проекта (соблюдать строго)
+
+- Только заявленные технологии: Rust, egui/eframe, vello. Ничего «своего» не
+  добавлять без явной просьбы (не придумывать фигуры-демки, панели, экраны).
+- Интерфейс **крупный** — не делать мелкие кнопки/шрифты.
+- Все цвета и размеры — в `src/theme.rs`. В модулях не хардкодить цвета.
+- Каждое изменение — отдельным коммитом в приватный репозиторий
+  `github.com/suptewme/Miar-Vector` (ветка `main`), чтобы можно было откатиться.
+
+## Запуск
+
+```bash
+cargo run                 # отладочная сборка
+cargo build --release     # релиз (без консольного окна на Windows)
+```
+
+На Windows консоль скрыта всегда (`#![cfg_attr(target_os="windows", windows_subsystem="windows")]`
+в `src/main.rs`).
+
+## Структура (src/)
 
 ```
-cargo run          # запуск (dev-профиль с opt-level=1 — быстрее JSON-логика/GUI)
-cargo build --release
-```
-
-## Структура проекта (для ИИ-ассистента / нового контрибьютора)
-
-```
-Cargo.toml            — зависимости. egui/eframe 0.38, vello 0.12.
 src/
-  main.rs             — точка входа. Создаёт eframe NativeOptions:
-                        • окно 1280x800, min 720x480
-                        • .with_decorations(false)  ← окно БЕЗ системных рамок,
-                          поэтому вся шапка и кнопки окна — свои (см. ui/header.rs)
-                        — передаёт управление MiarVectorApp::new(cc)
-  app.rs              — корневое состояние приложения + реализация eframe::App.
-                        ⚠ В eframe 0.38 реализуется метод `fn ui(&mut self, ui, frame)`
-                        (НЕ `update`, как в старых версиях!). Корневой `ui` приходит
-                        на всё окно, панели вставляются через Panel::top / CentralPanel.
-                        Структура:
-                          • MiarVectorApp { tab: MenuTab, overflow_menu, maximized }
-                          • MenuTab = Home | Projects | Plugins  (вкладки меню)
-                          • handle_header_action() — реакция на кнопки шапки
-                            (Close/Minimize/ToggleMaximize через ViewportCommand)
-                          • ui(): Panel::top("header") + Panel::top("header_border")
-                            (1px линия) + CentralPanel::no_frame() -> workspace
-  theme.rs            — ВСЕ цвета, размеры, шрифты и глобальный стиль egui (.install).
-                        Меняешь визуал — правь здесь, а не в UI-коде.
-                        • install_fonts(): грузит системный шрифт (Segoe UI на Win,
-                          Inter/Ubuntu/Cantarell/DejaVu на Linux)
-                        • install(): светлая тема + all_styles_mut (⚠ в 0.38 нет
-                          ctx.set_style, есть ctx.all_styles_mut / set_style_of)
-  ui/
-    mod.rs            — объявление подмодулей
-    header.rs         — ВЕРХНЯЯ ШАПКА (главное!)
-                        Раскладка: [лого][Miar Vector][v0.1.0]   [🏠][Проекты][Плагины][⚙]
-                                   ...драг зона...                ...драг зона... [– □ ×]
-                        • left_zone  — лого + название + версия, зона перетаскивания окна
-                        • center_zone — вкладки (MenuButton), иконка домика, шестерёнка
-                        • right_zone — кнопки окна (window_buttons.rs), right_to_left
-                        • drag_zone(): double click = развернуть/восстановить окно
-                        • HeaderAction — enum возвращаемых действий (обрабатывает app.rs)
-                        • overflow_menu() — выпадающее меню «⋯» (Area поверх всего),
-                          открывается шестерёнкой; пункты: Настройки / Сочетания /
-                          О приложении / Выход
-                        • logo() — логотип-призма (эпиксельные полигоны)
-                        • brand() — «Miar Vector», плавно СИНЕЕТ при hover
-                        • version() — «v0.1.0» приглушённым шрифтом
-    menu_button.rs    — текстовая вкладка: только текст, при hover плавный БЕЛЫЙ фон
-                        (скругление 5, обводка), при нажатии фон чуть насыщеннее,
-                        текст становится синим (lerp TEXT -> ACCENT_BLUE по animate_bool)
-    window_buttons.rs — 3 кнопки окна: в покое просто иконки (крестик/полоска/квадрат)
-                        приглушённым цветом; при hover — светофорные кружки:
-                        красный(close)/жёлтый(minimize)/зелёный(maximize), иконка белеет
-    icons.rs          — векторные иконки epaint: home(), hamburger() (3 полоски),
-                        gear() (шестерёнка)
-    workspace.rs      — центральная область: пока заглушка «Miar Vector — рабочий стол».
-                        СЮДА будет подключён канвас vello.
-
-LICENSE               — Apache-2.0
+├── main.rs          Точка входа. NativeOptions: окно без рамки ОС (with_decorations(false)),
+│                    размер 1280x800, min 720x480. Скрывает консоль на Windows.
+├── app.rs           MiarVectorApp — корень. Держит состояние (вкладка, меню, проект,
+│                    размер окна). eframe::App::ui() собирает всю сцену:
+│                      Panel::top("header")  → ui::header::show
+│                      Panel::top(border)    → тонкая линия под шапкой
+│                      CentralPanel          → ui::workspace::show
+│                      + app_dialogs::show_* (модалки)
+│                    Обрабатывает HeaderAction (close/minimize/maximize/theme/menu/dialog).
+├── theme.rs         Всё оформление:
+│                      Theme{...} — палитра; LIGHT и DARK — константы палитр.
+│                      current(ctx) — текущая палитра (по флагу в state).
+│                      toggle(ctx)  — переключить светлую/тёмную.
+│                      apply(ctx, dark) — применить визуалы egui.
+│                      размеры: HEADER_HEIGHT, TAB_RADIUS, TAB_PAD, GAP, PAD_X, PANEL_RADIUS.
+│                      шрифты: title_font/ui_font/version_font/heading_font/caption_font.
+│                      install(ctx) — шрифты (Segoe UI/Inter/…) + визуалы.
+│                      lerp(a,b,t) — смешивание цветов (для анимаций).
+│                      Цвета кнопок окна: WIN_CLOSE / WIN_MINIMIZE / WIN_MAXIMIZE.
+├── state.rs         Лёгкое состояние в ctx.data: is_dark(ctx) / set_dark(ctx,..).
+│                    (Тема по умолчанию — ТЁМНАЯ.)
+├── app_dialogs.rs   Модалки: Dialog{None,Settings,NewProject,ImportProject,About,Support}.
+│                    show_settings / show_new_project / show_import / show_about / show_support.
+│                    Каждая: затемнение (scrim) + центрированное окно (dialog_frame).
+│                    Возвращают true, если диалог надо закрыть.
+└── ui/
+    ├── mod.rs       Список подмодулей.
+    ├── header/
+    │   ├── mod.rs   Шапка: раскладка слева/центр/справа, зона перетаскивания окна,
+    │   │            вызов выпадающего меню. Возвращает HeaderAction.
+    │   │            ВАЖНО: заголовок рисуется через brand::show_at по вертикали
+    │   │            центра шапки (full.center().y) — выровнен со вкладками.
+    │   ├── brand.rs Логотип (СЕЙЧАС СКРЫТ по просьбе), название «Miar Vector»
+    │   │            (клик → переключение темы, синеет при hover), версия «v0.1.0».
+    │   ├── nav.rs   Центр: домик, «Проекты», «Плагины», кнопка-меню (три точки ⋮).
+    │   └── overflow.rs  Выпадающее меню ⋮. ШИРИНА — по самому длинному тексту;
+    │                    высота — по содержимому (НЕ гигантское). Пункты по порядку:
+    │                      Настройки / Новый проект / Импорт проекта / Выйти
+    │                      ─────
+    │                      Справка
+    │                      ─────
+    │                      <имя проекта> (крупно, не кликается)
+    │                      Об название проекта / Поддержка / Поддержать
+    ├── menu_button.rs  Текстовая вкладка: hover → фон + синий текст (без обводки),
+    │                   выбранная — фон держится.
+    ├── window_buttons.rs  Кнопки окна (macOS-стиль): в покое иконка, при hover —
+    │                      цветной кружок (красный/жёлтый/зелёный). Крупные (52x40).
+    ├── icons.rs      Векторные иконки epaint: home, dots_vertical (⋮).
+    ├── utils.rs      pill_button — крупная кнопка-«таблетка» для диалогов.
+    └── workspace.rs  Центр — пока заглушка «Miar Vector — рабочий стол». Здесь будет
+                      канвас vello.
 ```
 
-## Соглашения
+## Текущее поведение UI
 
-- Все цвета/размеры/шрифты — в `theme.rs`, не хардкодить в UI.
-- Анимации hover — через `ctx.animate_bool_responsive(id, bool)` (возвращает 0..1).
-- Цвета смешивать через локальные `lerp()` или `gamma_multiply(alpha)`.
-- `Id::new` в egui 0.38 deprecated — использовать `Id::unique(...)`.
-- Панели: `egui::Panel::top(..)` / `CentralPanel` (`.show(ui, ...)`, а не ctx).
+- Окно без системной рамки; вся шапка своя.
+- Слева: «Miar Vector» + «v0.1.0». Клик по названию → светлая/тёмная тема.
+- По центру: домик, Проекты, Плагины, три точки (⋮) → выпадающее меню.
+- Справа: свернуть / развернуть / закрыть (крупные).
+- Шапку можно тянуть (перетаскивание окна), двойной клик — развернуть/восстановить.
+- Тема по умолчанию — тёмная.
+- Диалоги: Настройки, Новый проект, Импорт, О приложении/Справка, Поддержать.
+
+## Технические заметки (egui 0.38)
+
+- Реализуется `eframe::App::ui(&mut self, ui, frame)` (НЕ `update`).
+- Панели: `egui::Panel::top(name).exact_size(h).show(ui, ..)`, центр —
+  `egui::CentralPanel::no_frame().show(ui, ..)`.
+- `Id::new` устарел → `Id::unique(..)` или `Id::NULL.with(..)`.
+- Анимация появления: `ctx.animate_bool_responsive(id, bool)` → 0..1.
+- `Rect::from_center_size`, `UiBuilder::max_rect`, `scope_builder` — для ручной раскладки.
+- Цвет текста галереи: `painter.galley(pos, galley, color)`.
+- Изменение фона окна за пределами egui: `App::clear_color`.
+- `#![windows_subsystem = "windows"]` скрывает консоль на Windows.
+
+## VCS
+
+- Приватный репозиторий `suptewme/Miar-Vector`, ветка `main`.
+- `.gitignore`: `/target`, `*.pdb`, `.vscode/`, `.idea/`.
+- `Cargo.lock` коммитится.
 - Коммиты — атомарные, с осмысленным сообщением; push в `origin/main`.
