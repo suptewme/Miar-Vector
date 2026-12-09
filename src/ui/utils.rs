@@ -18,9 +18,7 @@ pub fn pill_button(ui: &mut egui::Ui, t: &Theme, label: &str, height: f32, prima
     let size = egui::vec2(galley.size().x + pad.x * 2.0, height);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
 
-    let hover = ui
-        .ctx()
-        .animate_bool_responsive(resp.id.with("pill_hover"), resp.hovered());
+    let hover = theme::hover(resp.hovered());
     let pressed = resp.is_pointer_button_down_on();
 
     let fill = if pressed {

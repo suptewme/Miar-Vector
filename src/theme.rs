@@ -31,7 +31,7 @@ pub const LIGHT: Theme = Theme {
     text: Color32::from_rgb(0x1D, 0x1D, 0x22),
     text_muted: Color32::from_rgb(0x8E, 0x8E, 0x98),
     accent: Color32::from_rgb(0x1E, 0x74, 0xE8),
-    hover_bg: Color32::from_rgb(0xFF, 0xFF, 0xFF),
+    hover_bg: Color32::from_rgb(0xE8, 0xE9, 0xED),
     active_bg: Color32::from_rgb(0xE9, 0xEA, 0xEF),
     panel_bg: Color32::from_rgb(0xFF, 0xFF, 0xFF),
     border: Color32::from_rgb(0xDD, 0xDD, 0xE3),
@@ -84,6 +84,8 @@ pub fn apply(ctx: &egui::Context, dark: bool) {
         style.visuals.override_text_color = Some(t.text);
         style.spacing.item_spacing = egui::vec2(8.0, 6.0);
         style.interaction.selectable_labels = false;
+        // Все анимации выключены — интерфейс реагирует мгновенно.
+        style.animation_time = 0.0;
     });
 }
 
@@ -96,15 +98,20 @@ pub fn install(ctx: &egui::Context) {
 /// Высота шапки.
 pub const HEADER_HEIGHT: f32 = 52.0;
 pub const TAB_RADIUS: f32 = 8.0;
-pub const TAB_PAD: egui::Vec2 = egui::Vec2::new(16.0, 10.0);
-pub const GAP: f32 = 5.0;
+pub const TAB_PAD: egui::Vec2 = egui::Vec2::new(18.0, 12.0);
 pub const PANEL_RADIUS: f32 = 12.0;
 /// Отступ от левого края шапки.
 pub const PAD_X: f32 = 14.0;
-/// Время анимации появления фона/hover (сек). Маленькое — кнопки «живее».
-pub const HOVER_TIME: f32 = 0.09;
-/// Время анимации открытия/закрытия выпадающего меню (сек).
-pub const MENU_TIME: f32 = 0.16;
+
+/// Прогресс hover без анимации: мгновенно 1.0 или 0.0.
+/// (Анимации отключены — кнопки реагируют сразу.)
+pub fn hover(target: bool) -> f32 {
+    if target {
+        1.0
+    } else {
+        0.0
+    }
+}
 
 // --------------------------------------------------------------- типографика
 pub const TITLE_FONT_SIZE: f32 = 19.0;

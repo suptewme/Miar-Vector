@@ -4,9 +4,9 @@
 //! Поведение:
 //! * покой — прозрачный фон, обычный текст;
 //! * наведение — светлый фон + синий текст (быстро, без обводки);
-//! * нажатие — фон держится, текст синий, кнопка чуть «ужимается».
+//! * нажатие — фон держится, текст синий (без сдвига и масштаба).
 
-use eframe::egui::{self, Align2};
+use eframe::egui;
 
 use crate::theme::{self, Theme};
 
@@ -44,9 +44,7 @@ impl<'a> MenuButton<'a> {
 
         let pressed = response.is_pointer_button_down_on();
         let target = response.hovered() || self.selected || pressed;
-        let hover = ui
-            .ctx()
-            .animate_bool_with_time(response.id.with("hover"), target, theme::HOVER_TIME);
+        let hover = theme::hover(target);
 
         let radius = egui::CornerRadius::same(theme::TAB_RADIUS as u8);
         let painter = ui.painter();
@@ -61,11 +59,9 @@ impl<'a> MenuButton<'a> {
         } else {
             theme::lerp(t.text, t.accent, hover)
         };
-        // При нажатии чуть уменьшаем текст — «нажимается».
-        let scale = if pressed { 0.97 } else { 1.0 };
-        let pos = rect.center() - galley.size() * scale * 0.5;
+        // Текст всегда по центру кнопки — при нажатии не сдвигается.
+        let pos = rect.center() - galley.size() * 0.5;
         painter.galley(pos, galley, text_color);
-        let _ = Align2::CENTER_CENTER;
 
         response.clicked()
     }

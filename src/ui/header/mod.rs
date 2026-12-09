@@ -41,7 +41,6 @@ pub enum HeaderAction {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuItem {
     Settings,
-    NewProject,
     ImportProject,
     Quit,
     Help,
@@ -64,14 +63,23 @@ pub fn show(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut MiarVectorApp) -> 
     // ---------------------------------------------------------------- центр
     let nav_w = nav::width(ui, &t);
     let center_zone = egui::Rect::from_center_size(full.center(), egui::vec2(nav_w, band_h));
+    let mut dots_rect = egui::Rect::NOTHING;
     ui.scope_builder(egui::UiBuilder::new().max_rect(center_zone), |ui| {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             if let Some(tab) = nav::show(ui, &t, app.tab) {
                 action = HeaderAction::SelectTab(tab);
             }
+            // Кнопка-меню — запоминаем её точный прямоугольник, чтобы меню
+            // встало ровно по её центральной вертикальной оси.
+            let before = ui.cursor().left();
             if nav::gear::button(ui, &t, app.overflow_menu.open) {
                 action = HeaderAction::ToggleOverflow;
             }
+            let after = ui.cursor().left();
+            dots_rect = egui::Rect::from_min_max(
+                egui::pos2(before, center_zone.top()),
+                egui::pos2(after, center_zone.bottom()),
+            );
         });
     });
 
@@ -102,27 +110,21 @@ pub fn show(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut MiarVectorApp) -> 
     });
 
     // ----------------------------------------------------------- выпадашка
-    // Анимация открытия/закрытия: плавно меняем прогресс 0..1.
-    app.overflow_menu.anim = ctx.animate_bool_with_time(
-        egui::Id::NULL.with("menu_anim"),
-        app.overflow_menu.open,
-        theme::MENU_TIME,
-    );
-
-    // Рисуем, пока меню открыто или ещё анимируется закрытие.
-    if app.overflow_menu.visible() {
-        let anim = app.overflow_menu.anim;
-        // Под кнопкой-меню: правая грань меню — на её правой грани.
-        let gear_right = center_zone.right();
-        let base_pos = egui::pos2(
-            (gear_right - overflow::width(ctx)).max(full.left() + 8.0),
+    // Без анимации: меню либо есть, либо нет.
+    if app.overflow_menu.open {
+        // Под кнопкой-меню: центральная вертикальная ось меню совпадает
+        // с осью кнопки-«три точки» (берём её реальный прямоугольник).
+        let axis = if dots_rect.is_finite() && dots_rect.width() > 0.0 {
+            dots_rect.center().x
+        } else {
+            full.center().x
+        };
+        let pos = egui::pos2(
+            overflow::centered_left_x(ctx, axis).max(full.left() + 8.0),
             full.bottom() + 6.0,
         );
-        // Эффект появления: лёгкий сдвиг вверх + масштаб по Y.
-        let eased = 1.0 - (1.0 - anim).powi(3);
-        let pos = base_pos - egui::vec2(0.0, (1.0 - eased) * 6.0);
 
-        let clicked = overflow::show(ctx, pos, eased);
+        let clicked = overflow::show(ctx, pos);
 
         // Реагируем только если меню «открыто» (клики по пунктам).
         if let Some(item) = clicked {
@@ -130,17 +132,17 @@ pub fn show(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut MiarVectorApp) -> 
             action = match item {
                 MenuItem::Quit => HeaderAction::Close,
                 MenuItem::Settings => HeaderAction::OpenDialog(Dialog::Settings),
-                MenuItem::NewProject => HeaderAction::OpenDialog(Dialog::NewProject),
                 MenuItem::ImportProject => HeaderAction::OpenDialog(Dialog::ImportProject),
                 MenuItem::Help | MenuItem::About => HeaderAction::OpenDialog(Dialog::About),
                 MenuItem::Support => HeaderAction::OpenDialog(Dialog::Support),
             };
         }
 
-        // Клик вне меню / Escape — закрыть (только когда уже открыто).
+        // Клик вне меню (и не по самой кнопке — она закрывает себя сама) /
+        // Escape — закрыть.
         if app.overflow_menu.open {
             let clicked_out = ctx.input(|i| i.pointer.any_click())
-                && !overflow::contains(ctx, base_pos, ctx.pointer_latest_pos());
+                && !overflow::contains(ctx, pos, ctx.pointer_latest_pos());
             if clicked_out || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 app.overflow_menu.close();
             }

@@ -27,14 +27,6 @@ impl WindowButton {
         }
     }
 
-    /// id-строка для анимации.
-    fn key(self) -> &'static str {
-        match self {
-            WindowButton::Close => "close",
-            WindowButton::Minimize => "minimize",
-            WindowButton::Maximize => "maximize",
-        }
-    }
 }
 
 /// Размер кнопки окна (ширина, высота).
@@ -47,8 +39,7 @@ const ICON_HALF: f32 = 5.5;
 /// Рисует одну кнопку окна и возвращает `true`, если кликнули.
 pub fn window_button(ui: &mut egui::Ui, t: &Theme, which: WindowButton) -> bool {
     let (rect, response) = ui.allocate_exact_size(BUTTON_SIZE, egui::Sense::click());
-    let id = response.id.with(which.key());
-    let hover = ui.ctx().animate_bool_responsive(id, response.hovered());
+    let hover = theme::hover(response.hovered());
 
     let painter = ui.painter();
     let center = rect.center();
