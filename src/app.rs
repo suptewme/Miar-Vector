@@ -28,8 +28,10 @@ pub enum MenuTab {
 /// Состояние выпадающего меню (шестерёнка).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OverflowMenuState {
-    /// Открыто ли меню.
+    /// Открыто ли меню (цель анимации).
     pub open: bool,
+    /// Прогресс анимации открытия/закрытия 0..1 (двигается к `open`).
+    pub anim: f32,
 }
 
 impl OverflowMenuState {
@@ -39,6 +41,11 @@ impl OverflowMenuState {
 
     pub fn close(&mut self) {
         self.open = false;
+    }
+
+    /// Меню сейчас на экране (открыто или ещё анимируется закрытие).
+    pub fn visible(&self) -> bool {
+        self.anim > 0.001
     }
 }
 

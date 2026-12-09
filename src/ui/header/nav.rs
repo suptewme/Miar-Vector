@@ -9,8 +9,8 @@ use crate::ui::menu_button::MenuButton;
 
 /// Ширина иконки-домика.
 const HOME_W: f32 = 46.0;
-/// Ширина кнопки-меню (три точки).
-const MENU_W: f32 = 46.0;
+/// Ширина кнопки-меню (три точки). Крупнее прочих.
+const MENU_W: f32 = 52.0;
 
 /// Рисует вкладки, возвращает выбранную (если нажали).
 pub fn show(ui: &mut egui::Ui, t: &Theme, current: MenuTab) -> Option<MenuTab> {
@@ -49,12 +49,15 @@ pub fn width(ui: &egui::Ui, t: &Theme) -> f32 {
     HOME_W + MENU_W + w("Проекты") + w("Плагины") + theme::GAP * 3.0
 }
 
-/// Вкладка-домик.
+/// Вкладка-домик. Иконка синеет при наведении и нажатии.
 fn home(ui: &mut egui::Ui, t: &Theme, selected: bool) -> bool {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(HOME_W, 40.0), Sense::click());
-    let badge = ui
-        .ctx()
-        .animate_bool_responsive(resp.id.with("home"), resp.hovered() || selected);
+    let pressed = resp.is_pointer_button_down_on();
+    let badge = ui.ctx().animate_bool_with_time(
+        resp.id.with("home"),
+        resp.hovered() || selected || pressed,
+        theme::HOVER_TIME,
+    );
 
     if badge > 0.0 {
         ui.painter().rect_filled(
@@ -63,7 +66,11 @@ fn home(ui: &mut egui::Ui, t: &Theme, selected: bool) -> bool {
             t.hover_bg.gamma_multiply(badge),
         );
     }
-    let color = theme::lerp(t.text_muted, t.accent, badge);
+    let color = if pressed || selected {
+        t.accent
+    } else {
+        theme::lerp(t.text_muted, t.accent, badge)
+    };
     let icon = egui::Rect::from_center_size(rect.center(), egui::vec2(24.0, 24.0));
     icons::home(ui.painter(), icon, color);
     resp.clicked()
@@ -80,9 +87,12 @@ pub mod dots {
     /// Кнопка «⋮». `open` — меню открыто (подсветка держится).
     pub fn button(ui: &mut egui::Ui, t: &Theme, open: bool) -> bool {
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(MENU_W, 40.0), Sense::click());
-        let badge = ui
-            .ctx()
-            .animate_bool_responsive(resp.id.with("dots"), resp.hovered() || open);
+        let pressed = resp.is_pointer_button_down_on();
+        let badge = ui.ctx().animate_bool_with_time(
+            resp.id.with("dots"),
+            resp.hovered() || open || pressed,
+            theme::HOVER_TIME,
+        );
         if badge > 0.0 {
             ui.painter().rect_filled(
                 rect,
@@ -90,8 +100,13 @@ pub mod dots {
                 t.hover_bg.gamma_multiply(badge),
             );
         }
-        let color = theme::lerp(t.text_muted, t.accent, badge);
-        let icon = egui::Rect::from_center_size(rect.center(), egui::vec2(22.0, 22.0));
+        // Точки синеют при наведении/открытии/нажатии (как остальные кнопки).
+        let color = if pressed || open {
+            t.accent
+        } else {
+            theme::lerp(t.text_muted, t.accent, badge)
+        };
+        let icon = egui::Rect::from_center_size(rect.center(), egui::vec2(26.0, 26.0));
         icons::dots_vertical(ui.painter(), icon, color);
         resp.clicked()
     }

@@ -50,11 +50,11 @@ pub fn home(painter: &egui::Painter, rect: Rect, color: Color32) {
     painter.line_segment([door.left_top(), door.right_top()], stroke);
 }
 
-/// Иконка «три вертикальные точки» (кнопка меню).
+/// Иконка «три вертикальные точки» (кнопка меню). Точки покрупнее и поближе.
 pub fn dots_vertical(painter: &egui::Painter, rect: Rect, color: Color32) {
     let s = rect.size().x;
-    let r = s * 0.12;
-    let gap = s * 0.28;
+    let r = s * 0.155;
+    let gap = s * 0.22;
     let c = rect.center();
     for dy in [-gap, 0.0, gap] {
         painter.circle_filled(Pos2::new(c.x, c.y + dy), r, color);

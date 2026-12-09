@@ -102,14 +102,30 @@ pub fn show(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut MiarVectorApp) -> 
     });
 
     // ----------------------------------------------------------- выпадашка
-    if app.overflow_menu.open {
-        // Под кнопкой шестерёнки: правая грань меню — на её правой грани.
+    // Анимация открытия/закрытия: плавно меняем прогресс 0..1.
+    app.overflow_menu.anim = ctx.animate_bool_with_time(
+        egui::Id::NULL.with("menu_anim"),
+        app.overflow_menu.open,
+        theme::MENU_TIME,
+    );
+
+    // Рисуем, пока меню открыто или ещё анимируется закрытие.
+    if app.overflow_menu.visible() {
+        let anim = app.overflow_menu.anim;
+        // Под кнопкой-меню: правая грань меню — на её правой грани.
         let gear_right = center_zone.right();
-        let pos = egui::pos2(
+        let base_pos = egui::pos2(
             (gear_right - overflow::width(ctx)).max(full.left() + 8.0),
             full.bottom() + 6.0,
         );
-        if let Some(item) = overflow::show(ctx, pos, &app.project_name) {
+        // Эффект появления: лёгкий сдвиг вверх + масштаб по Y.
+        let eased = 1.0 - (1.0 - anim).powi(3);
+        let pos = base_pos - egui::vec2(0.0, (1.0 - eased) * 6.0);
+
+        let clicked = overflow::show(ctx, pos, eased);
+
+        // Реагируем только если меню «открыто» (клики по пунктам).
+        if let Some(item) = clicked {
             app.overflow_menu.close();
             action = match item {
                 MenuItem::Quit => HeaderAction::Close,
@@ -121,11 +137,13 @@ pub fn show(ctx: &egui::Context, ui: &mut egui::Ui, app: &mut MiarVectorApp) -> 
             };
         }
 
-        // Клик вне меню / Escape — закрыть.
-        let clicked_out = ctx.input(|i| i.pointer.any_click())
-            && !overflow::contains(ctx, pos, ctx.pointer_latest_pos());
-        if clicked_out || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            app.overflow_menu.close();
+        // Клик вне меню / Escape — закрыть (только когда уже открыто).
+        if app.overflow_menu.open {
+            let clicked_out = ctx.input(|i| i.pointer.any_click())
+                && !overflow::contains(ctx, base_pos, ctx.pointer_latest_pos());
+            if clicked_out || ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                app.overflow_menu.close();
+            }
         }
     }
 

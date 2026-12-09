@@ -3,8 +3,8 @@
 //!
 //! Поведение:
 //! * покой — прозрачный фон, обычный текст;
-//! * наведение — фон + синий текст (плавно);
-//! * нажатие/выделение — фон держится, текст синий.
+//! * наведение — светлый фон + синий текст (быстро, без обводки);
+//! * нажатие — фон держится, текст синий, кнопка чуть «ужимается».
 
 use eframe::egui::{self, Align2};
 
@@ -42,10 +42,11 @@ impl<'a> MenuButton<'a> {
         let size = galley.size() + padding * 2.0;
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
 
-        let target = response.hovered() || self.selected || response.is_pointer_button_down_on();
+        let pressed = response.is_pointer_button_down_on();
+        let target = response.hovered() || self.selected || pressed;
         let hover = ui
             .ctx()
-            .animate_bool_responsive(response.id.with("hover"), target);
+            .animate_bool_with_time(response.id.with("hover"), target, theme::HOVER_TIME);
 
         let radius = egui::CornerRadius::same(theme::TAB_RADIUS as u8);
         let painter = ui.painter();
@@ -54,8 +55,15 @@ impl<'a> MenuButton<'a> {
             painter.rect_filled(rect, radius, t.hover_bg.gamma_multiply(hover));
         }
 
-        let text_color = theme::lerp(t.text, t.accent, hover);
-        let pos = rect.center() - galley.size() * 0.5;
+        // Текст синеет при наведении и нажатии (в т.ч. активная вкладка).
+        let text_color = if pressed || self.selected {
+            t.accent
+        } else {
+            theme::lerp(t.text, t.accent, hover)
+        };
+        // При нажатии чуть уменьшаем текст — «нажимается».
+        let scale = if pressed { 0.97 } else { 1.0 };
+        let pos = rect.center() - galley.size() * scale * 0.5;
         painter.galley(pos, galley, text_color);
         let _ = Align2::CENTER_CENTER;
 
